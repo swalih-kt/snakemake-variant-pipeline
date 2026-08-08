@@ -1,0 +1,419 @@
+
+import pandas as pd
+
+configfile: "config/config.yaml"
+
+samples = pd.read_csv("config/samples.tsv", sep="\t")
+SAMPLES = samples["sample"].tolist()
+
+RAW = config["raw_dir"]
+PROC = config["processed_dir"]
+RESULTS = config["results_dir"]
+
+REF = config["reference"]
+
+THREADS = config["threads"]
+FASTQC = config["fastqc"]
+
+
+############################################################
+# FINAL TARGET
+############################################################
+
+rule all:
+    input:
+        # FastQC
+        expand(
+            RESULTS + "/fastqc/{sample}_1_fastqc.html",
+            sample=SAMPLES
+        ),
+        expand(
+            RESULTS + "/fastqc/{sample}_2_fastqc.html",
+            sample=SAMPLES
+        ),
+        expand(
+            RESULTS + "/fastqc/{sample}_1_fastqc.zip",
+            sample=SAMPLES
+        ),
+        expand(
+            RESULTS + "/fastqc/{sample}_2_fastqc.zip",
+            sample=SAMPLES
+        ),
+
+        # Trimmed FASTQ
+        expand(
+            PROC + "/{sample}_trimmed_1.fastq.gz",
+            sample=SAMPLES
+        ),
+        expand(
+            PROC + "/{sample}_trimmed_2.fastq.gz",
+            sample=SAMPLES
+        ),
+
+        # fastp reports
+        expand(
+            RESULTS + "/fastp/{sample}.html",
+            sample=SAMPLES
+        ),
+        expand(
+            RESULTS + "/fastp/{sample}.json",
+            sample=SAMPLES
+        ),
+
+        # SAM
+        expand(
+            RESULTS + "/alignment/{sample}.sam",
+            sample=SAMPLES
+        ),
+
+        # BAM
+        expand(
+            RESULTS + "/alignment/{sample}.bam",
+            sample=SAMPLES
+        ),
+
+        # Sorted BAM
+        expand(
+            RESULTS + "/alignment/{sample}.sorted.bam",
+            sample=SAMPLES
+        ),
+
+        # BAM index
+        expand(
+            RESULTS + "/alignment/{sample}.sorted.bam.bai",
+            sample=SAMPLES
+        ),
+
+        # Alignment QC
+        expand(
+            RESULTS + "/qc/{sample}.flagstat.txt",
+            sample=SAMPLES
+        ),
+
+                # Raw BCF
+        expand(
+            RESULTS + "/variants/{sample}.raw.bcf",
+            sample=SAMPLES
+        ),
+
+        # Raw VCF
+        expand(
+            RESULTS + "/variants/{sample}.vcf",
+            sample=SAMPLES
+        ),
+        # Filtered VCF
+        expand(
+            RESULTS + "/variants/{sample}.filtered.vcf",
+            sample=SAMPLES
+        ),
+                # MultiQC report
+        RESULTS + "/multiqc/multiqc_report.html",
+                # Variant summary
+        RESULTS + "/variants/variant_summary.tsv"
+
+
+############################################################
+# RULE 1
+# FASTQC - RAW READS
+############################################################
+
+rule fastqc_raw:
+    input:
+        r1 = RAW + "/{sample}_1.fastq.gz",
+        r2 = RAW + "/{sample}_2.fastq.gz"
+
+    output:
+        html1 = RESULTS + "/fastqc/{sample}_1_fastqc.html",
+        zip1 = RESULTS + "/fastqc/{sample}_1_fastqc.zip",
+        html2 = RESULTS + "/fastqc/{sample}_2_fastqc.html",
+        zip2 = RESULTS + "/fastqc/{sample}_2_fastqc.zip"
+
+    threads:
+        THREADS
+
+    shell:
+        "mkdir -p {RESULTS}/fastqc && "
+        "{FASTQC} --threads {threads} "
+        "{input.r1} {input.r2} "
+        "--outdir {RESULTS}/fastqc"
+
+
+############################################################
+# RULE 2
+# FASTP - READ TRIMMING
+############################################################
+
+rule fastp:
+    input:
+        r1 = RAW + "/{sample}_1.fastq.gz",
+        r2 = RAW + "/{sample}_2.fastq.gz"
+
+    output:
+        r1 = PROC + "/{sample}_trimmed_1.fastq.gz",
+        r2 = PROC + "/{sample}_trimmed_2.fastq.gz",
+        html = RESULTS + "/fastp/{sample}.html",
+        json = RESULTS + "/fastp/{sample}.json"
+
+    threads:
+        THREADS
+
+    shell:
+        "mkdir -p {PROC} {RESULTS}/fastp && "
+        "fastp "
+        "-i {input.r1} "
+        "-I {input.r2} "
+        "-o {output.r1} "
+        "-O {output.r2} "
+        "-h {output.html} "
+        "-j {output.json} "
+        "-w {threads}"
+
+
+############################################################
+# RULE 3
+# BWA-MEM - ALIGNMENT
+############################################################
+
+rule bwa_mem:
+    input:
+        r1 = PROC + "/{sample}_trimmed_1.fastq.gz",
+        r2 = PROC + "/{sample}_trimmed_2.fastq.gz",
+        reference = REF
+
+    output:
+        sam = RESULTS + "/alignment/{sample}.sam"
+
+    threads:
+        THREADS
+
+    shell:
+        "mkdir -p {RESULTS}/alignment && "
+        "bwa mem "
+        "-t {threads} "
+        "{input.reference} "
+        "{input.r1} "
+        "{input.r2} "
+        "> {output.sam}"
+
+
+############################################################
+# RULE 4
+# SAM TO BAM
+############################################################
+
+rule sam_to_bam:
+    input:
+        sam = RESULTS + "/alignment/{sample}.sam"
+
+    output:
+        bam = RESULTS + "/alignment/{sample}.bam"
+
+    threads:
+        THREADS
+
+    shell:
+        "samtools view "
+        "-@ {threads} "
+        "-b "
+        "{input.sam} "
+        "-o {output.bam}"
+
+
+############################################################
+# RULE 5
+# SORT BAM
+############################################################
+
+rule sort_bam:
+    input:
+        bam = RESULTS + "/alignment/{sample}.bam"
+
+    output:
+        sorted_bam = RESULTS + "/alignment/{sample}.sorted.bam"
+
+    threads:
+        THREADS
+
+    shell:
+        "samtools sort "
+        "-@ {threads} "
+        "-o {output.sorted_bam} "
+        "{input.bam}"
+
+
+############################################################
+# RULE 6
+# INDEX SORTED BAM
+############################################################
+
+rule index_bam:
+    input:
+        sorted_bam = RESULTS + "/alignment/{sample}.sorted.bam"
+
+    output:
+        bai = RESULTS + "/alignment/{sample}.sorted.bam.bai"
+
+    shell:
+        "samtools index "
+        "{input.sorted_bam}"
+
+
+############################################################
+# RULE 7
+# SAMTOOLS FLAGSTAT - ALIGNMENT QC
+############################################################
+
+rule flagstat:
+    input:
+        bam = RESULTS + "/alignment/{sample}.sorted.bam"
+
+    output:
+        report = RESULTS + "/qc/{sample}.flagstat.txt"
+
+    shell:
+        "mkdir -p {RESULTS}/qc && "
+        "samtools flagstat "
+        "{input.bam} "
+        "> {output.report}"
+############################################################
+# RULE 8
+# BCFTOOLS MPILEUP
+############################################################
+
+rule mpileup:
+    input:
+        bam = RESULTS + "/alignment/{sample}.sorted.bam",
+        bai = RESULTS + "/alignment/{sample}.sorted.bam.bai",
+        reference = REF
+
+    output:
+        bcf = RESULTS + "/variants/{sample}.raw.bcf"
+
+    threads:
+        THREADS
+
+    shell:
+        "mkdir -p {RESULTS}/variants && "
+        "bcftools mpileup "
+        "-f {input.reference} "
+        "-Ou "
+        "-a FORMAT/DP "
+        "{input.bam} "
+        "-o {output.bcf}"
+
+
+############################################################
+# RULE 9
+# BCFTOOLS CALL
+############################################################
+
+rule call_variants:
+    input:
+        bcf = RESULTS + "/variants/{sample}.raw.bcf"
+
+    output:
+        vcf = RESULTS + "/variants/{sample}.vcf"
+
+    shell:
+        "bcftools call "
+        "--ploidy 1 "
+        "-m "
+        "-v "
+        "-Ov "
+        "{input.bcf} "
+        "-o {output.vcf}"
+
+############################################################
+# RULE 10
+# FILTER VARIANTS
+############################################################
+
+############################################################
+# RULE 10
+# FILTER VARIANTS
+############################################################
+
+rule filter_variants:
+    input:
+        vcf = RESULTS + "/variants/{sample}.vcf"
+
+    output:
+        filtered_vcf = RESULTS + "/variants/{sample}.filtered.vcf"
+
+    shell:
+        "bcftools filter "
+        "-i 'QUAL>=30 && FORMAT/DP>=10' "
+        "{input.vcf} "
+        "-Ov "
+        "-o {output.filtered_vcf}"
+
+
+############################################################
+# RULE 11
+# VARIANT SUMMARY
+############################################################
+
+rule variant_summary:
+    input:
+        vcfs = expand(
+            RESULTS + "/variants/{sample}.filtered.vcf",
+            sample=SAMPLES
+        )
+
+    output:
+        summary = RESULTS + "/variants/variant_summary.tsv"
+
+    shell:
+        """
+        echo -e "Sample\\tTotal_Variants\\tSNPs\\tIndels" > {output.summary}
+
+        for vcf in {input.vcfs}; do
+
+            sample=$(basename "$vcf" .filtered.vcf)
+
+            total=$(bcftools view -H "$vcf" | wc -l)
+
+            snps=$(bcftools view -H -v snps "$vcf" | wc -l)
+
+            indels=$(bcftools view -H -v indels "$vcf" | wc -l)
+
+            echo -e "$sample\\t$total\\t$snps\\t$indels" >> {output.summary}
+
+        done
+        """
+
+############################################################
+# RULE 12
+# MULTIQC - COMBINED QC REPORT
+############################################################
+
+rule multiqc:
+    input:
+        fastqc = expand(
+            RESULTS + "/fastqc/{sample}_1_fastqc.zip",
+            sample=SAMPLES
+        ),
+        fastp = expand(
+            RESULTS + "/fastp/{sample}.json",
+            sample=SAMPLES
+        ),
+        flagstat = expand(
+            RESULTS + "/qc/{sample}.flagstat.txt",
+            sample=SAMPLES
+        )
+
+    output:
+        report = RESULTS + "/multiqc/multiqc_report.html"
+
+    shell:
+        """
+        mkdir -p {RESULTS}/multiqc
+
+        multiqc \
+            {RESULTS}/fastqc \
+            {RESULTS}/fastp \
+            {RESULTS}/qc \
+            -o {RESULTS}/multiqc \
+            -n multiqc_report.html \
+            --force
+        """

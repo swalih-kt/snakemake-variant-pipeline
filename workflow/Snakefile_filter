@@ -1,0 +1,59 @@
+############################################################
+# Variant Calling Workflow
+# Step 3 - Variant Quality Filtering
+############################################################
+
+import pandas as pd
+
+############################################################
+# Configuration
+############################################################
+
+configfile: "config/config.yaml"
+
+############################################################
+# Read Sample Sheet
+############################################################
+
+samples = pd.read_csv("config/samples.tsv", sep="\t")
+SAMPLES = samples["sample"].tolist()
+
+############################################################
+# Variables
+############################################################
+
+RESULTS = config["results_dir"]
+BCFTOOLS = config["bcftools"]
+
+############################################################
+# Final Target
+############################################################
+
+rule all:
+    input:
+        expand(
+            RESULTS + "/variants/{sample}.filtered.vcf",
+            sample=SAMPLES
+        )
+
+############################################################
+# Filter Variants
+############################################################
+
+rule filter_variants:
+    input:
+        RESULTS + "/variants/{sample}.vcf"
+
+    output:
+        RESULTS + "/variants/{sample}.filtered.vcf"
+
+    shell:
+        """
+        mkdir -p {RESULTS}/variants
+
+        {BCFTOOLS} filter \
+            -i 'QUAL>=30 && DP>=10' \
+            {input} \
+            -Ov \
+            -o {output}
+        """

@@ -1,0 +1,55 @@
+
+############################################################
+# BAM Indexing Workflow
+############################################################
+
+import pandas as pd
+
+############################################################
+# Configuration
+############################################################
+
+configfile: "config/config.yaml"
+
+############################################################
+# Read Sample Sheet
+############################################################
+
+samples = pd.read_csv("config/samples.tsv", sep="\t")
+SAMPLES = samples["sample"].tolist()
+
+############################################################
+# Variables
+############################################################
+
+RESULTS = config["results_dir"]
+SAMTOOLS = config["samtools"]
+
+############################################################
+# Final Target
+############################################################
+
+rule all:
+    input:
+        expand(
+            RESULTS + "/alignment/{sample}.sorted.bam.bai",
+            sample=SAMPLES
+        )
+
+############################################################
+# Index Sorted BAM
+############################################################
+
+rule index_bam:
+    input:
+        RESULTS + "/alignment/{sample}.sorted.bam"
+
+    output:
+        RESULTS + "/alignment/{sample}.sorted.bam.bai"
+
+    shell:
+        """
+        {SAMTOOLS} index \
+            {input} \
+            {output}
+        """

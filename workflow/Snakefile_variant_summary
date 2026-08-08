@@ -1,0 +1,63 @@
+
+############################################################
+# Variant Analysis Workflow
+# Step 4 - Variant Summary
+############################################################
+
+import pandas as pd
+
+configfile: "config/config.yaml"
+
+samples = pd.read_csv("config/samples.tsv", sep="\t")
+SAMPLES = samples["sample"].tolist()
+
+RESULTS = config["results_dir"]
+BCFTOOLS = config["bcftools"]
+
+rule all:
+    input:
+        RESULTS + "/variants/variant_summary.tsv"
+
+rule variant_summary:
+    input:
+        expand(
+            RESULTS + "/variants/{sample}.filtered.vcf",
+            sample=SAMPLES
+        )
+
+    output:
+        RESULTS + "/variants/variant_summary.tsv"
+
+    run:
+        summary = []
+
+        for sample in SAMPLES:
+
+            vcf = f"{RESULTS}/variants/{sample}.filtered.vcf"
+
+            import subprocess
+
+            total = subprocess.check_output(
+                [BCFTOOLS, "view", "-H", vcf]
+            ).decode().count("\n")
+
+            snps = subprocess.check_output(
+                [BCFTOOLS, "view", "-H", "-v", "snps", vcf]
+            ).decode().count("\n")
+
+            indels = subprocess.check_output(
+                [BCFTOOLS, "view", "-H", "-v", "indels", vcf]
+            ).decode().count("\n")
+
+            summary.append({
+                "Sample": sample,
+                "Total_Variants": total,
+                "SNPs": snps,
+                "Indels": indels
+            })
+
+        pd.DataFrame(summary).to_csv(
+            output[0],
+            sep="\t",
+            index=False
+        )

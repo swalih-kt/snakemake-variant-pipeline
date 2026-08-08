@@ -1,0 +1,41 @@
+
+configfile: "config/config.yaml"
+
+rule all:
+    input:
+        "results/variants/variants_filtered.vcf"
+
+
+rule filter_variants:
+    input:
+        "results/variants/variants.vcf"
+
+    output:
+        "results/variants/variants_filtered.vcf"
+
+    shell:
+        """
+        bcftools filter \
+        -i 'QUAL>=30 && DP>=10' \
+        {input} \
+        -o {output}
+        """
+
+
+rule call_variants:
+    input:
+        "results/variants/raw.bcf"
+
+    output:
+        "results/variants/variants.vcf"
+
+    shell:
+        """
+        bcftools call \
+        --ploidy 1 \
+        -m \
+        -v \
+        -Ov \
+        {input} \
+        -o {output}
+        """

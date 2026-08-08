@@ -1,0 +1,31 @@
+#####
+########################################
+# Reference Genome
+########################################
+
+reference: resources/reference/ecoli.fa
+
+########################################
+# Computing Resources
+########################################
+
+threads: 2
+
+########################################
+# Directories
+########################################
+
+raw_dir: data/raw
+processed_dir: data/processed
+results_dir: results
+
+########################################
+# Software
+########################################
+
+fastqc: fastqc
+fastp: fastp
+bwa: bwa
+samtools: samtools
+bcftools: bcftools
+multiqc: multiqc

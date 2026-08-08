@@ -1,0 +1,61 @@
+
+############################################################
+# SAM to BAM Conversion
+############################################################
+
+import pandas as pd
+
+############################################################
+# Configuration
+############################################################
+
+configfile: "config/config.yaml"
+
+############################################################
+# Read Sample Sheet
+############################################################
+
+samples = pd.read_csv("config/samples.tsv", sep="\t")
+SAMPLES = samples["sample"].tolist()
+
+############################################################
+# Variables
+############################################################
+
+RESULTS = config["results_dir"]
+THREADS = config["threads"]
+SAMTOOLS = config["samtools"]
+
+############################################################
+# Final Target
+############################################################
+
+rule all:
+    input:
+        expand(
+            RESULTS + "/alignment/{sample}.bam",
+            sample=SAMPLES
+        )
+
+############################################################
+# SAM -> BAM
+############################################################
+
+rule sam_to_bam:
+    input:
+        RESULTS + "/alignment/{sample}.sam"
+
+    output:
+        RESULTS + "/alignment/{sample}.bam"
+
+    threads:
+        THREADS
+
+    shell:
+        """
+        {SAMTOOLS} view \
+            -@ {threads} \
+            -b \
+            {input} \
+            -o {output}
+        """

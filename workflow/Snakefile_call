@@ -1,0 +1,59 @@
+############################################################
+# Variant Calling Workflow
+# Step 2 - bcftools call
+############################################################
+
+import pandas as pd
+
+############################################################
+# Configuration
+############################################################
+
+configfile: "config/config.yaml"
+
+############################################################
+# Read Sample Sheet
+############################################################
+
+samples = pd.read_csv("config/samples.tsv", sep="\t")
+SAMPLES = samples["sample"].tolist()
+
+############################################################
+# Variables
+############################################################
+
+RESULTS = config["results_dir"]
+BCFTOOLS = config["bcftools"]
+
+############################################################
+# Final Target
+############################################################
+
+rule all:
+    input:
+        expand(
+            RESULTS + "/variants/{sample}.vcf",
+            sample=SAMPLES
+        )
+
+############################################################
+# Variant Calling
+############################################################
+
+rule call_variants:
+    input:
+        RESULTS + "/variants/{sample}.bcf"
+
+    output:
+        RESULTS + "/variants/{sample}.vcf"
+
+    shell:
+        """
+        {BCFTOOLS} call \
+            --ploidy 1 \
+            -m \
+            -v \
+            -Ov \
+            {input} \
+            -o {output}
+        """

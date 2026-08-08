@@ -1,0 +1,64 @@
+
+############################################################
+# Variant Calling Workflow
+# Step 1 - bcftools mpileup
+############################################################
+
+import pandas as pd
+
+############################################################
+# Configuration
+############################################################
+
+configfile: "config/config.yaml"
+
+############################################################
+# Read Sample Sheet
+############################################################
+
+samples = pd.read_csv("config/samples.tsv", sep="\t")
+SAMPLES = samples["sample"].tolist()
+
+############################################################
+# Variables
+############################################################
+
+REF = config["reference"]
+RESULTS = config["results_dir"]
+BCFTOOLS = config["bcftools"]
+
+############################################################
+# Final Target
+############################################################
+
+rule all:
+    input:
+        expand(
+            RESULTS + "/variants/{sample}.bcf",
+            sample=SAMPLES
+        )
+
+############################################################
+# bcftools mpileup
+############################################################
+
+rule mpileup:
+    input:
+        bam = RESULTS + "/alignment/{sample}.sorted.bam",
+        bai = RESULTS + "/alignment/{sample}.sorted.bam.bai"
+
+    output:
+        RESULTS + "/variants/{sample}.bcf"
+
+    shell:
+        """
+        mkdir -p {RESULTS}/variants
+
+        {BCFTOOLS} mpileup \
+            -f {REF} \
+            -Ou \
+            {input.bam} \
+        | {BCFTOOLS} view \
+            -Ob \
+            -o {output}
+        """

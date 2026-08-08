@@ -1,0 +1,38 @@
+
+# Sequencing data
+data/raw/
+data/processed/
+
+# Alignment files
+results/alignment/*.sam
+results/alignment/*.bam
+results/alignment/*.bai
+
+# Variant files
+results/variants/*.bcf
+results/variants/*.vcf
+
+# QC output
+results/fastqc/
+results/fastqc_trimmed/
+results/fastp/
+results/qc/
+results/multiqc/
+
+# Snakemake
+.snakemake/
+*.snakemake.log
+
+# Temporary files
+*.tmp
+*.temp
+
+# Python
+__pycache__/
+*.pyc
+
+# Jupyter
+.ipynb_checkpoints/
+
+# OS
+.DS_Store

@@ -1,0 +1,71 @@
+
+############################################################
+# BWA MEM Alignment
+############################################################
+
+import pandas as pd
+
+############################################################
+# Configuration
+############################################################
+
+configfile: "config/config.yaml"
+
+############################################################
+# Read Sample Sheet
+############################################################
+
+samples = pd.read_csv("config/samples.tsv", sep="\t")
+SAMPLES = samples["sample"].tolist()
+
+############################################################
+# Variables
+############################################################
+
+REF = config["reference"]
+
+PROC = config["processed_dir"]
+RESULTS = config["results_dir"]
+
+THREADS = config["threads"]
+
+BWA = config["bwa"]
+
+############################################################
+# Final Target
+############################################################
+
+rule all:
+    input:
+        expand(
+            RESULTS + "/alignment/{sample}.sam",
+            sample=SAMPLES
+        )
+
+############################################################
+# BWA MEM Alignment
+############################################################
+
+rule bwa_mem:
+    input:
+        ref = REF,
+        r1 = PROC + "/{sample}_trimmed_1.fastq.gz",
+        r2 = PROC + "/{sample}_trimmed_2.fastq.gz"
+
+    output:
+        RESULTS + "/alignment/{sample}.sam"
+
+    threads:
+        THREADS
+
+    shell:
+        """
+        mkdir -p {RESULTS}/alignment
+
+        {BWA} mem \
+            -t {threads} \
+            {input.ref} \
+            {input.r1} \
+            {input.r2} \
+            > {output}
+        """

@@ -1,0 +1,55 @@
+
+############################################################
+# BAM QC / flagstat
+############################################################
+
+import pandas as pd
+
+############################################################
+# Configuration
+############################################################
+
+configfile: "config/config.yaml"
+
+############################################################
+# Read Sample Sheet
+############################################################
+
+samples = pd.read_csv("config/samples.tsv", sep="\t")
+SAMPLES = samples["sample"].tolist()
+
+############################################################
+# Variables
+############################################################
+
+RESULTS = config["results_dir"]
+SAMTOOLS = config["samtools"]
+
+############################################################
+# Final Target
+############################################################
+
+rule all:
+    input:
+        expand(
+            RESULTS + "/alignment/{sample}.flagstat.txt",
+            sample=SAMPLES
+        )
+
+############################################################
+# samtools flagstat
+############################################################
+
+rule flagstat:
+    input:
+        RESULTS + "/alignment/{sample}.sorted.bam"
+
+    output:
+        RESULTS + "/alignment/{sample}.flagstat.txt"
+
+    shell:
+        """
+        {SAMTOOLS} flagstat \
+            {input} \
+            > {output}
+        """

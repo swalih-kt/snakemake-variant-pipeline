@@ -1,0 +1,77 @@
+
+############################################################
+# Bioinformatics Workflow
+# Step 5 - MultiQC Report
+############################################################
+
+import pandas as pd
+
+############################################################
+# Configuration
+############################################################
+
+configfile: "config/config.yaml"
+
+############################################################
+# Read Sample Sheet
+############################################################
+
+samples = pd.read_csv("config/samples.tsv", sep="\t")
+SAMPLES = samples["sample"].tolist()
+
+############################################################
+# Variables
+############################################################
+
+RESULTS = config["results_dir"]
+MULTIQC = config["multiqc"]
+
+############################################################
+# Final Target
+############################################################
+
+rule all:
+    input:
+        RESULTS + "/multiqc/multiqc_report.html"
+
+############################################################
+# MultiQC
+############################################################
+
+rule multiqc:
+    input:
+        fastqc = expand(
+            RESULTS + "/fastqc/{sample}_1_fastqc.html",
+            sample=SAMPLES
+        ),
+        fastqc_zip = expand(
+            RESULTS + "/fastqc/{sample}_1_fastqc.zip",
+            sample=SAMPLES
+        ),
+        fastp_html = expand(
+            RESULTS + "/fastp/{sample}.html",
+            sample=SAMPLES
+        ),
+        fastp_json = expand(
+            RESULTS + "/fastp/{sample}.json",
+            sample=SAMPLES
+        ),
+        flagstat = expand(
+            RESULTS + "/alignment/{sample}.flagstat.txt",
+            sample=SAMPLES
+        )
+
+    output:
+        RESULTS + "/multiqc/multiqc_report.html"
+
+    shell:
+        """
+        mkdir -p {RESULTS}/multiqc
+
+        {MULTIQC} \
+            results/fastqc \
+            results/fastp \
+            results/alignment \
+            -o {RESULTS}/multiqc \
+            -n multiqc_report.html
+        """

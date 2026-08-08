@@ -1,0 +1,60 @@
+
+############################################################
+# BAM Sorting Workflow
+############################################################
+
+import pandas as pd
+
+############################################################
+# Configuration
+############################################################
+
+configfile: "config/config.yaml"
+
+############################################################
+# Read Sample Sheet
+############################################################
+
+samples = pd.read_csv("config/samples.tsv", sep="\t")
+SAMPLES = samples["sample"].tolist()
+
+############################################################
+# Variables
+############################################################
+
+RESULTS = config["results_dir"]
+THREADS = config["threads"]
+SAMTOOLS = config["samtools"]
+
+############################################################
+# Final Target
+############################################################
+
+rule all:
+    input:
+        expand(
+            RESULTS + "/alignment/{sample}.sorted.bam",
+            sample=SAMPLES
+        )
+
+############################################################
+# Sort BAM
+############################################################
+
+rule sort_bam:
+    input:
+        RESULTS + "/alignment/{sample}.bam"
+
+    output:
+        RESULTS + "/alignment/{sample}.sorted.bam"
+
+    threads:
+        THREADS
+
+    shell:
+        """
+        {SAMTOOLS} sort \
+            -@ {threads} \
+            -o {output} \
+            {input}
+        """

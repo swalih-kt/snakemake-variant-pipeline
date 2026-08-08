@@ -1,0 +1,69 @@
+
+############################################################
+# FastQC on Trimmed Reads
+############################################################
+
+import pandas as pd
+
+############################################################
+# Configuration
+############################################################
+
+configfile: "config/config.yaml"
+
+############################################################
+# Read Sample Sheet
+############################################################
+
+samples = pd.read_csv("config/samples.tsv", sep="\t")
+SAMPLES = samples["sample"].tolist()
+
+############################################################
+# Variables
+############################################################
+
+PROC = config["processed_dir"]
+RESULTS = config["results_dir"]
+
+THREADS = config["threads"]
+FASTQC = config["fastqc"]
+
+############################################################
+# Final Target
+############################################################
+
+rule all:
+    input:
+        expand(RESULTS + "/fastqc_trimmed/{sample}_trimmed_1_fastqc.html", sample=SAMPLES),
+        expand(RESULTS + "/fastqc_trimmed/{sample}_trimmed_1_fastqc.zip", sample=SAMPLES),
+        expand(RESULTS + "/fastqc_trimmed/{sample}_trimmed_2_fastqc.html", sample=SAMPLES),
+        expand(RESULTS + "/fastqc_trimmed/{sample}_trimmed_2_fastqc.zip", sample=SAMPLES)
+
+############################################################
+# FastQC on Trimmed Reads
+############################################################
+
+rule fastqc_trimmed:
+    input:
+        r1 = PROC + "/{sample}_trimmed_1.fastq.gz",
+        r2 = PROC + "/{sample}_trimmed_2.fastq.gz"
+
+    output:
+        html1 = RESULTS + "/fastqc_trimmed/{sample}_trimmed_1_fastqc.html",
+        zip1  = RESULTS + "/fastqc_trimmed/{sample}_trimmed_1_fastqc.zip",
+        html2 = RESULTS + "/fastqc_trimmed/{sample}_trimmed_2_fastqc.html",
+        zip2  = RESULTS + "/fastqc_trimmed/{sample}_trimmed_2_fastqc.zip"
+
+    threads:
+        THREADS
+
+    shell:
+        """
+        mkdir -p {RESULTS}/fastqc_trimmed
+
+        {FASTQC} \
+            --threads {threads} \
+            {input.r1} \
+            {input.r2} \
+            --outdir {RESULTS}/fastqc_trimmed
+        """

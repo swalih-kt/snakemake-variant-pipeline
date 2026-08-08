@@ -1,0 +1,74 @@
+
+############################################################
+# fastp Workflow
+############################################################
+
+import pandas as pd
+
+############################################################
+# Configuration
+############################################################
+
+configfile: "config/config.yaml"
+
+############################################################
+# Read Sample Sheet
+############################################################
+
+samples = pd.read_csv("config/samples.tsv", sep="\t")
+SAMPLES = samples["sample"].tolist()
+
+############################################################
+# Variables
+############################################################
+
+RAW = config["raw_dir"]
+PROC = config["processed_dir"]
+RESULTS = config["results_dir"]
+
+THREADS = config["threads"]
+FASTP = config["fastp"]
+
+############################################################
+# Final Target
+############################################################
+
+rule all:
+    input:
+        expand(PROC + "/{sample}_trimmed_1.fastq.gz", sample=SAMPLES),
+        expand(PROC + "/{sample}_trimmed_2.fastq.gz", sample=SAMPLES),
+        expand(RESULTS + "/fastp/{sample}.html", sample=SAMPLES),
+        expand(RESULTS + "/fastp/{sample}.json", sample=SAMPLES)
+
+############################################################
+# fastp
+############################################################
+
+rule fastp:
+    input:
+        r1 = RAW + "/{sample}_1.fastq.gz",
+        r2 = RAW + "/{sample}_2.fastq.gz"
+
+    output:
+        r1 = PROC + "/{sample}_trimmed_1.fastq.gz",
+        r2 = PROC + "/{sample}_trimmed_2.fastq.gz",
+        html = RESULTS + "/fastp/{sample}.html",
+        json = RESULTS + "/fastp/{sample}.json"
+
+    threads:
+        THREADS
+
+    shell:
+        """
+        mkdir -p {PROC}
+        mkdir -p {RESULTS}/fastp
+
+        {FASTP} \
+            -i {input.r1} \
+            -I {input.r2} \
+            -o {output.r1} \
+            -O {output.r2} \
+            -h {output.html} \
+            -j {output.json} \
+            -w {threads}
+        """
